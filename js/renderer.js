@@ -16,7 +16,7 @@ const RAMP_GARLAND = toCodes('~=#*');
 const RAMP_BAUBLE = toCodes('o%#@');
 const RAMP_LIGHT = toCodes('*o@#');
 const RAMP_GIFT = toCodes('=#%@');
-const RAY_CHARS = toCodes('-/|\\');
+const RAY_CHARS = toCodes('-\\|/');
 const BANNER_COLORS = [
   [248, 68, 72],
   [255, 214, 84],

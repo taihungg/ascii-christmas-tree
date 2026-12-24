@@ -30,6 +30,22 @@ test('full tree bounds (star ray apex, widest gifts, banner) stay strictly insid
   }
 });
 
+test('banner and full sparkle star rays clear safeInsets (e.g. 72px fallback bar at bottom)', () => {
+  for (const vp of VIEWPORTS) {
+    const layout = computeGridLayout(vp.w, vp.h, { top: 14, bottom: 72, left: 8, right: 8 });
+    const starTop = projectPoint(0, TREE_WORLD_BOUNDS.starY + 0.24, 0, 1, 0, layout);
+    const baseBottom = projectPoint(0, TREE_WORLD_BOUNDS.groundY, TREE_WORLD_BOUNDS.maxRadius, 1, 0, layout);
+    const bannerBottomPx = (layout.bannerRow + 1) * layout.ch;
+
+    assert.ok(starTop.row >= 1, `${vp.name}: star ray apex clipped top (${starTop.row})`);
+    assert.ok(layout.bannerRow > baseBottom.row, `${vp.name}: banner overlaps tree base`);
+    assert.ok(
+      bannerBottomPx <= vp.h - 72,
+      `${vp.name}: banner bottom (${bannerBottomPx}px) collides with 72px bottom inset (h=${vp.h}px)`
+    );
+  }
+});
+
 test('buildTreeData produces valid, deterministic, quality-scaled TypedArray buffers covering all 8 parts', () => {
   const high = buildTreeData(1.0, 7);
   const highRepeat = buildTreeData(1.0, 7);

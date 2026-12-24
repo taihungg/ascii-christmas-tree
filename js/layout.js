@@ -31,7 +31,7 @@ export function computeGridLayout(viewportW, viewportH, safeInsets = {}) {
   const padX = Math.max(2, Math.ceil(Math.max(safeInsets.left || 0, safeInsets.right || 0) / cw) + 1);
 
   const { starY, groundY, maxRadius, camZ, camY } = TREE_WORLD_BOUNDS;
-  const topUnits = (starY + 0.14 - camY) / camZ;
+  const topUnits = (starY + 0.24 - camY) / camZ;
   const botUnits = (camY - groundY) / (camZ - maxRadius);
   const maxHorizRatio = maxRadius / Math.sqrt(camZ * camZ - maxRadius * maxRadius);
 
