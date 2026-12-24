@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#08090f">
+  <title>Merry Christmas!!! · From Brian Nguyen</title>
+  <meta name="description" content="Trải nghiệm cây thông Noel 3D ASCII điều khiển bằng cử chỉ tay kèm nhạc Giáng sinh. Xoay ngón trỏ dựng cây, xòe tay gọi mưa quà, nắm tay nhận lời chúc!">
+  <meta name="author" content="Brian Nguyen">
+
+  <!-- Christmas Favicons -->
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png">
+
+  <!-- Open Graph (Facebook, Instagram, Zalo, Messenger) -->
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="vi_VN">
+  <meta property="og:site_name" content="Merry Christmas · From Brian Nguyen">
+  <meta property="og:title" content="Merry Christmas!!! 🎄 From Brian Nguyen">
+  <meta property="og:description" content="Trải nghiệm cây thông Noel 3D ASCII điều khiển bằng cử chỉ tay kèm nhạc Giáng sinh. Xoay ngón trỏ dựng cây, xòe tay gọi mưa quà, nắm tay nhận lời chúc!">
+  <meta property="og:image" content="/assets/og-image.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Cây thông Noel 3D ASCII phát sáng với ngôi sao vàng, hộp quà và lời chúc Merry Christmas 2026">
+
+  <!-- Twitter / X Card -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Merry Christmas!!! 🎄 From Brian Nguyen">
+  <meta name="twitter:description" content="Trải nghiệm cây thông Noel 3D ASCII điều khiển bằng cử chỉ tay kèm nhạc Giáng sinh. Xoay ngón trỏ dựng cây, xòe tay gọi mưa quà, nắm tay nhận lời chúc!">
+  <meta name="twitter:image" content="/assets/og-image.png">
+
+  <link rel="stylesheet" href="./css/style.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "@mediapipe/tasks-vision": "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/+esm"
+    }
+  }
+  </script>
+</head>
+<body>
+  <canvas id="ascii-canvas" aria-label="Cây thông Noel ASCII 3D"></canvas>
+
+  <!-- Entry overlay (always shown on fresh load to unlock audio & camera in one tap) -->
+  <div id="onboarding">
+    <div class="onboarding-card">
+      <div class="onboarding-eyebrow">From Brian Nguyen</div>
+      <h1>Merry Christmas!!!</h1>
+
+      <ul class="gesture-list">
+        <li>
+          <span class="gesture-icon gesture-icon-twirl" aria-hidden="true">
+            <svg class="twirl-ring" viewBox="0 0 48 48" fill="none">
+              <circle cx="24" cy="24" r="19" stroke="rgba(212,175,55,0.28)" stroke-width="1.5" stroke-dasharray="3 4"/>
+              <path class="twirl-arc" d="M24 5 A19 19 0 1 1 8.5 34.8" stroke="#fceea7" stroke-width="2" stroke-linecap="round"/>
+              <path class="twirl-arrow" d="M20.5 2.5 L25.5 5.2 L20.8 8.2" stroke="#fceea7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span class="gesture-emoji">☝️</span>
+          </span>
+          <strong>Giơ ngón trỏ lên &amp; xoay tròn trước camera</strong>
+        </li>
+        <li>
+          <span class="gesture-icon" aria-hidden="true">
+            <span class="gesture-emoji">🖐️</span>
+          </span>
+          <strong>Xòe rộng bàn tay</strong>
+        </li>
+        <li>
+          <span class="gesture-icon" aria-hidden="true">
+            <span class="gesture-emoji">✊</span>
+          </span>
+          <strong>Nắm tay</strong>
+        </li>
+      </ul>
+
+      <button class="gold-btn onboarding-start" id="start-btn" type="button" autofocus>Bắt đầu</button>
+    </div>
+  </div>
+
+  <!-- Minimal top-right controls (NO replay/restart button) -->
+  <div id="top-controls" hidden>
+    <button class="pill-btn" id="audio-switch-btn" type="button" hidden aria-label="Chuyển nguồn nhạc" title="Chuyển giữa nhạc hộp nhạc và Last Christmas MP3">♪ Hộp nhạc</button>
+    <button class="icon-btn" id="mute-btn" type="button" aria-label="Tắt nhạc" title="Tắt / bật nhạc">🔊</button>
+    <button class="icon-btn" id="help-btn" type="button" aria-label="Hướng dẫn cử chỉ" title="Hướng dẫn cử chỉ">?</button>
+  </div>
+
+  <!-- Help reference modal (native dialog, never resets scene state) -->
+  <dialog id="help-modal" closedby="any" aria-labelledby="help-title">
+    <h1 id="help-title">Hướng dẫn điều khiển</h1>
+    <ul class="gesture-list">
+      <li>
+        <span class="gesture-icon gesture-icon-twirl" aria-hidden="true">
+          <svg class="twirl-ring" viewBox="0 0 48 48" fill="none">
+            <circle cx="24" cy="24" r="19" stroke="rgba(212,175,55,0.28)" stroke-width="1.5" stroke-dasharray="3 4"/>
+            <path class="twirl-arc" d="M24 5 A19 19 0 1 1 8.5 34.8" stroke="#fceea7" stroke-width="2" stroke-linecap="round"/>
+            <path class="twirl-arrow" d="M20.5 2.5 L25.5 5.2 L20.8 8.2" stroke="#fceea7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span class="gesture-emoji">☝️</span>
+        </span>
+        <strong>Xoay ngón trỏ</strong>
+      </li>
+      <li>
+        <span class="gesture-icon" aria-hidden="true">
+          <span class="gesture-emoji">🖐️</span>
+        </span>
+        <strong>Xòe rộng bàn tay</strong>
+      </li>
+      <li>
+        <span class="gesture-icon" aria-hidden="true">
+          <span class="gesture-emoji">✊</span>
+        </span>
+        <strong>Nắm tay</strong>
+      </li>
+    </ul>
+    <form method="dialog" class="dialog-actions">
+      <button class="gold-btn" id="help-close" value="close" type="submit">Đóng</button>
+    </form>
+  </dialog>
+
+  <!-- Mirrored webcam PiP with glowing fingertip trail overlay -->
+  <div id="webcam-wrapper" hidden>
+    <video id="webcam" autoplay playsinline muted></video>
+    <canvas id="webcam-overlay" aria-hidden="true"></canvas>
+    <div id="debug-info">—</div>
+    <div id="status-info">Đang chuẩn bị camera…</div>
+  </div>
+
+  <!-- Unobtrusive fallback bar shown ONLY if camera fails or is denied -->
+  <div id="fallback-bar" hidden>
+    <span class="fallback-hint">Kéo xoay vòng để xây cây</span>
+    <button class="fallback-btn" id="rain-hold-btn" type="button">🖐️ Giữ mưa quà</button>
+    <button class="fallback-btn" id="freeze-hold-btn" type="button">✊ Giữ đóng băng</button>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+  <script>
+    window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+  </script>
+  <script defer src="/_vercel/insights/script.js"></script>
+</body>
+</html>
