@@ -49,7 +49,7 @@ export function createRainSystem({ maxSnow = 200, maxGifts = 24, seed = 1337 } =
     snowX[i] = rng();
     snowY[i] = rng();
     snowLayer[i] = layer;
-    snowSpeed[i] = 0.045 + layer * 0.038 + rng() * 0.03;
+    snowSpeed[i] = 0.048 + layer * 0.04 + rng() * 0.032;
     snowPhase[i] = rng() * Math.PI * 2;
     snowChar[i] =
       layer === 2
@@ -75,7 +75,7 @@ export function createRainSystem({ maxSnow = 200, maxGifts = 24, seed = 1337 } =
       phase: snowPhase,
       charCode: snowChar,
     },
-    activeSnowCount: Math.max(1, Math.round(maxSnow * 0.2)),
+    activeSnowCount: maxSnow,
     gifts: [],
     bursts: [],
     sparkles: [],
@@ -89,31 +89,37 @@ export function updateRain(
   dt,
   worldTime,
   layout,
-  { stormIntensity = 0, isOpenPalm = false, sparkleBoost = 0, isComplete = false } = {}
+  {
+    isOpenPalm = false,
+    sparkleBoost = 0,
+    isComplete = false,
+    isFrozen = false,
+    buildRate = 0,
+    buildProgress = 0,
+    justCompleted = false,
+  } = {}
 ) {
   const safeDt = clamp(Number.isFinite(dt) ? dt : 0, 0, 0.1);
-  const storm = clamp(stormIntensity, 0, 1);
   const rng = state.rng;
 
-  // 1. Update snow across full normalized viewport
-  state.activeSnowCount = Math.max(1, Math.round(state.maxSnow * (0.2 + 0.8 * storm)));
-  const speedMul = 1 + 1.45 * storm;
-  const windAmp = 0.014 + 0.052 * storm;
-  const { x, y, layer, speed, phase } = state.snow;
-
-  for (let i = 0; i < state.activeSnowCount; i++) {
-    y[i] += speed[i] * speedMul * safeDt;
-    x[i] += Math.sin(worldTime * (0.85 + layer[i] * 0.3) + phase[i]) * windAmp * safeDt;
-    if (y[i] >= 1) {
-      y[i] -= 1;
-      x[i] = rng();
+  // 1. Thick constant default snow; freezes completely mid-air on FIST
+  state.activeSnowCount = state.maxSnow;
+  if (!isFrozen) {
+    const { x, y, layer, speed, phase } = state.snow;
+    for (let i = 0; i < state.activeSnowCount; i++) {
+      y[i] += speed[i] * safeDt;
+      x[i] += Math.sin(worldTime * (0.85 + layer[i] * 0.3) + phase[i]) * 0.018 * safeDt;
+      if (y[i] >= 1) {
+        y[i] -= 1;
+        x[i] = rng();
+      }
+      if (x[i] < 0) x[i] += 1;
+      else if (x[i] >= 1) x[i] -= 1;
     }
-    if (x[i] < 0) x[i] += 1;
-    else if (x[i] >= 1) x[i] -= 1;
   }
 
-  // 2. Spawn falling ASCII gift sprites while open palm is held
-  if (isOpenPalm) {
+  // 2. Open palm spawns ONLY colorful falling ASCII gifts (no extra snow storm)
+  if (isOpenPalm && !isFrozen) {
     state.giftSpawnTimer -= safeDt;
     while (state.giftSpawnTimer <= 0) {
       state.giftSpawnTimer += 0.11 + rng() * 0.08;
@@ -147,7 +153,9 @@ export function updateRain(
   for (let i = state.gifts.length - 1; i >= 0; i--) {
     const g = state.gifts[i];
     const sprite = GIFT_SPRITES[g.spriteIdx];
-    g.yRow += g.vy * safeDt;
+    if (!isFrozen) {
+      g.yRow += g.vy * safeDt;
+    }
     if (g.yRow + sprite.height >= g.landingRow) {
       const palette = GIFT_PALETTES[g.paletteIdx];
       const cx = g.xNorm * layout.cols + sprite.width * 0.5;
@@ -187,25 +195,48 @@ export function updateRain(
     b.vy += 12 * safeDt;
   }
 
-  // 5. Post-100% rising golden sparkle motes spiraling around the centered tree
-  if (isComplete && sparkleBoost > 0.05) {
-    const interval = 0.075 / clamp(sparkleBoost, 0.25, 1);
+  // 5a. Celebratory burst when tree reaches 100%
+  if (justCompleted) {
+    const ySpan = Math.max(8, layout.bannerRow - 6);
+    const centerRow = layout.centerRow;
+    for (let i = 0; i < 28 && state.sparkles.length < 90; i++) {
+      state.sparkles.push({
+        angle: (i / 28) * Math.PI * 2,
+        angSpeed: (i % 2 === 0 ? 1 : -1) * (1.8 + rng() * 1.4),
+        radiusCols: Math.max(6, layout.cols * (0.08 + rng() * 0.16)),
+        row: centerRow + (rng() - 0.55) * ySpan * 0.75,
+        vy: -(7 + rng() * 9),
+        life: 0,
+        maxLife: 1.0 + rng() * 0.65,
+        charCode: BURST_CHARS[i % BURST_CHARS.length],
+        warm: i % 3 !== 0,
+      });
+    }
+  }
+
+  // 5b. Rising magic sparks while actively building OR extra sparkles after 100%
+  const buildingSparks = !isComplete && buildRate > 0.08 && !isFrozen;
+  const completeSparks = isComplete && sparkleBoost > 0.05 && !isFrozen;
+  if (buildingSparks || completeSparks) {
+    const intensity = buildingSparks ? clamp(buildRate, 0.5, 1.3) : clamp(sparkleBoost, 0.25, 1);
+    const interval = (buildingSparks ? 0.045 : 0.075) / intensity;
     state.sparkleSpawnTimer -= safeDt;
     while (state.sparkleSpawnTimer <= 0) {
       state.sparkleSpawnTimer += interval;
-      if (state.sparkles.length < 64) {
+      if (state.sparkles.length < 84) {
         const ySpan = Math.max(8, layout.bannerRow - 4);
-        const startRow = layout.bannerRow - 4 - rng() * (ySpan * 0.65);
+        const p = buildingSparks ? clamp(buildProgress, 0, 1) : rng() * 0.65;
+        const startRow = layout.bannerRow - 4 - p * (ySpan * 0.78);
         const hNorm = clamp((layout.bannerRow - startRow) / ySpan, 0, 1);
-        const coneCols = Math.max(5, layout.cols * 0.22 * (1 - hNorm * 0.65));
+        const coneCols = Math.max(5, layout.cols * 0.22 * (1 - hNorm * 0.62));
         state.sparkles.push({
           angle: rng() * Math.PI * 2,
-          angSpeed: (rng() < 0.5 ? -1 : 1) * (1.2 + rng() * 1.4),
-          radiusCols: coneCols * (0.55 + rng() * 0.65),
+          angSpeed: (rng() < 0.5 ? -1 : 1) * (1.5 + rng() * 1.6),
+          radiusCols: coneCols * (0.65 + rng() * 0.6),
           row: startRow,
-          vy: -(6 + rng() * 7),
+          vy: -(7 + rng() * 8),
           life: 0,
-          maxLife: 0.9 + rng() * 0.6,
+          maxLife: 0.8 + rng() * 0.55,
           charCode: BURST_CHARS[Math.floor(rng() * BURST_CHARS.length)],
           warm: rng() < 0.72,
         });

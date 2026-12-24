@@ -18,26 +18,26 @@ export const CONFIG = {
   },
 
   timeline: {
-    growStart: 0.2,
-    growEnd: 5.2,
-    garlandStart: 5.0,
-    garlandEnd: 7.4,
-    baublesStart: 7.2,
-    baublesEnd: 9.0,
-    lightsStart: 8.0,
-    lightsEnd: 11.2,
-    giftsStart: 9.6,
-    giftsEnd: 11.8,
-    starStart: 11.8,
-    starFlashDuration: 1.0,
-    msgStart: 12.8,
-    complete: 16.0,
+    growStart: 0.1,
+    growEnd: 2.4,
+    garlandStart: 2.2,
+    garlandEnd: 3.4,
+    baublesStart: 3.2,
+    baublesEnd: 4.1,
+    lightsStart: 3.7,
+    lightsEnd: 5.0,
+    giftsStart: 4.4,
+    giftsEnd: 5.5,
+    starStart: 5.4,
+    starFlashDuration: 1.1,
+    msgStart: 5.9,
+    complete: 7.5,
   },
 
   quality: {
-    high: { pointScale: 1.0, maxSnow: 260, maxGifts: 32, pixelRatio: 2 },
-    medium: { pointScale: 0.68, maxSnow: 180, maxGifts: 24, pixelRatio: 1.5 },
-    low: { pointScale: 0.45, maxSnow: 120, maxGifts: 16, pixelRatio: 1 },
+    high: { pointScale: 1.0, maxSnow: 210, maxGifts: 32, pixelRatio: 2 },
+    medium: { pointScale: 0.68, maxSnow: 150, maxGifts: 24, pixelRatio: 1.5 },
+    low: { pointScale: 0.45, maxSnow: 100, maxGifts: 16, pixelRatio: 1 },
   },
 
   gestures: {
@@ -47,10 +47,12 @@ export const CONFIG = {
     poseBreakMs: 250,
     minTwirlRadius: 0.08,
     maxTwirlRadius: 1.45,
-    minSweptAngle: 1.45,
-    minConsistency: 0.60,
+    minSweptAngle: 1.05,
+    minConsistency: 0.58,
     openPalmExtRatio: 1.70,
     openPalmDebounceMs: 160,
+    fistExtRatio: 1.42,
+    fistDebounceMs: 150,
     indexUpDistRatio: 1.42,
     indexExtRatio: 1.15,
     curledExtRatio: 1.12,
@@ -60,7 +62,8 @@ export const CONFIG = {
   },
 
   audio: {
-    mp3Url: './audio/bgm.mp3',
+    mp3Url: './audio/Last-Christmas.mp3',
+    fallbackMp3Url: './audio/bgm.mp3',
     fadeInSec: 1.5,
     masterGain: 0.34,
     scheduleIntervalMs: 40,
@@ -68,6 +71,7 @@ export const CONFIG = {
   },
 
   defaultMessage: 'MERRY CHRISTMAS 2026',
+  fistMessage: 'GIANG SINH VUI VE NHE',
   maxMessageLength: 36,
 };
 

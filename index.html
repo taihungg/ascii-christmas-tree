@@ -35,19 +35,26 @@
             <span class="gesture-emoji">☝️</span>
           </span>
           <strong>Giơ ngón trỏ lên &amp; xoay vòng tròn trước camera</strong>
-          <span class="gesture-desc">Như vẽ chữ O nhỏ trước gương để dựng cây từng tầng; dừng xoay sẽ tạm dừng xây, cây xong xoay tiếp để thêm lấp lánh.</span>
+          <span class="gesture-desc">Chỉ cần vài vòng nhỏ để dựng cây bùng sáng từng tầng; cây xong xoay tiếp để thêm lấp lánh vàng.</span>
         </li>
         <li>
           <span class="gesture-icon" aria-hidden="true">
             <span class="gesture-emoji">🖐️</span>
           </span>
           <strong>Xòe rộng bàn tay</strong>
-          <span class="gesture-desc">Gọi bão tuyết dày và mưa hộp quà ASCII đầy màu sắc rơi khắp màn hình.</span>
+          <span class="gesture-desc">Gọi mưa hộp quà ASCII đầy màu sắc rơi khắp màn hình.</span>
+        </li>
+        <li>
+          <span class="gesture-icon" aria-hidden="true">
+            <span class="gesture-emoji">✊</span>
+          </span>
+          <strong>Nắm tay (quả đấm)</strong>
+          <span class="gesture-desc">Ngưng đọng tuyết rơi, dừng xoay cây và hiện lời chúc lớn "GIANG SINH VUI VE NHE" trên đỉnh cây.</span>
         </li>
       </ul>
 
       <p class="onboarding-note">
-        Nhấn <strong>Bắt đầu</strong> để bật nhạc Giáng sinh &amp; camera. Nếu không có camera, bạn vẫn kéo xoay vòng bằng chuột/chạm và giữ <kbd>Space</kbd> để gọi mưa quà.
+        Nhấn <strong>Bắt đầu</strong> để bật nhạc Giáng sinh &amp; camera. Không camera: kéo xoay vòng để xây cây, giữ <kbd>Space</kbd> mưa quà, giữ <kbd>F</kbd> đóng băng lời chúc.
       </p>
 
       <button class="gold-btn onboarding-start" id="start-btn" type="button" autofocus>Bắt đầu</button>
@@ -56,6 +63,7 @@
 
   <!-- Minimal top-right controls (NO replay/restart button) -->
   <div id="top-controls" hidden>
+    <button class="pill-btn" id="audio-switch-btn" type="button" hidden aria-label="Chuyển nguồn nhạc" title="Chuyển giữa Last Christmas MP3 và nhạc hộp nhạc">♪ MP3</button>
     <button class="icon-btn" id="mute-btn" type="button" aria-label="Tắt nhạc" title="Tắt / bật nhạc">🔊</button>
     <button class="icon-btn" id="help-btn" type="button" aria-label="Hướng dẫn cử chỉ" title="Hướng dẫn cử chỉ">?</button>
   </div>
@@ -74,19 +82,26 @@
           <span class="gesture-emoji">☝️</span>
         </span>
         <strong>Xoay ngón trỏ (mặt phẳng X-Y trước camera)</strong>
-        <span class="gesture-desc">Dựng cây thông từng tầng (CW hoặc CCW đều được). Sau 100%, xoay tiếp để bật hiệu ứng lấp lánh vàng.</span>
+        <span class="gesture-desc">Dựng cây thông nhanh từng tầng (CW hoặc CCW). Sau 100%, xoay tiếp để thêm lấp lánh vàng.</span>
       </li>
       <li>
         <span class="gesture-icon" aria-hidden="true">
           <span class="gesture-emoji">🖐️</span>
         </span>
         <strong>Xòe rộng cả 5 ngón tay</strong>
-        <span class="gesture-desc">Tạo bão tuyết &amp; mưa hộp quà ASCII ở mọi thời điểm.</span>
+        <span class="gesture-desc">Gọi mưa hộp quà ASCII đầy màu sắc rơi khắp màn hình.</span>
+      </li>
+      <li>
+        <span class="gesture-icon" aria-hidden="true">
+          <span class="gesture-emoji">✊</span>
+        </span>
+        <strong>Nắm tay (quả đấm)</strong>
+        <span class="gesture-desc">Đóng băng tuyết rơi, dừng xoay cây và hiện dòng chữ lớn "GIANG SINH VUI VE NHE" phía trên đỉnh cây.</span>
       </li>
     </ul>
     <p class="onboarding-note">
-      Không camera: kéo xoay vòng trên màn hình để xây cây · giữ <kbd>Space</kbd> hoặc nút mưa quà.<br>
-      Phím tiện ích: <kbd>D</kbd> xem chỉ số nhận diện · <kbd>H</kbd> ẩn/hiện giao diện · Tải lại trang để bắt đầu lại.
+      Không camera: kéo xoay vòng xây cây · giữ <kbd>Space</kbd> mưa quà · giữ <kbd>F</kbd> đóng băng.<br>
+      Phím tiện ích: <kbd>D</kbd> xem chỉ số · <kbd>H</kbd> ẩn/hiện giao diện · Tải lại trang để bắt đầu lại.
     </p>
     <form method="dialog" class="dialog-actions">
       <button class="gold-btn" id="help-close" value="close" type="submit">Đóng</button>
@@ -104,9 +119,14 @@
   <!-- Unobtrusive fallback bar shown ONLY if camera fails or is denied -->
   <div id="fallback-bar" hidden>
     <span class="fallback-hint">Kéo xoay vòng để xây cây</span>
-    <button class="fallback-btn" id="rain-hold-btn" type="button">🖐️ Giữ mưa tuyết &amp; quà</button>
+    <button class="fallback-btn" id="rain-hold-btn" type="button">🖐️ Giữ mưa quà</button>
+    <button class="fallback-btn" id="freeze-hold-btn" type="button">✊ Giữ đóng băng</button>
   </div>
 
   <script type="module" src="./js/main.js"></script>
+  <script>
+    window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+  </script>
+  <script defer src="/_vercel/insights/script.js"></script>
 </body>
 </html>

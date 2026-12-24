@@ -160,3 +160,83 @@ test('synth scheduler resyncs cleanly after long background tab suspension witho
     globalThis.clearInterval = origClearInterval;
   }
 });
+
+test('audio controller probes primary then fallback MP3 and switches cleanly between mp3 and synth', async () => {
+  const checkedUrls = [];
+  let mp3Paused = 0;
+  let mp3Played = 0;
+  class FakeAudio {
+    constructor(src) {
+      this.src = src;
+      this.loop = false;
+      this.volume = 1;
+      this.muted = false;
+    }
+    play() {
+      mp3Played += 1;
+      return Promise.resolve();
+    }
+    pause() {
+      mp3Paused += 1;
+    }
+  }
+  class FakeAudioCtx {
+    constructor() {
+      this.currentTime = 0;
+      this.destination = {};
+    }
+    resume() {
+      return Promise.resolve();
+    }
+    createGain() {
+      return {
+        gain: {
+          value: 1,
+          setValueAtTime() {},
+          linearRampToValueAtTime() {},
+          exponentialRampToValueAtTime() {},
+          cancelScheduledValues() {},
+        },
+        connect() {},
+      };
+    }
+    createBiquadFilter() {
+      return { type: 'lowpass', frequency: { value: 2000 }, connect() {} };
+    }
+    createOscillator() {
+      return {
+        type: 'sine',
+        frequency: { value: 440, setValueAtTime() {} },
+        connect() {},
+        start() {},
+        stop() {},
+      };
+    }
+  }
+
+  const ctrl = createAudioController({
+    mp3Url: './audio/Last-Christmas.mp3',
+    fallbackMp3Url: './audio/bgm.mp3',
+    fetchFn: async (url) => {
+      checkedUrls.push(url);
+      return { ok: url === './audio/bgm.mp3' };
+    },
+    AudioCtor: FakeAudio,
+    AudioContextCtor: FakeAudioCtx,
+  });
+
+  assert.equal(await ctrl.probeMp3(), true);
+  assert.deepEqual(checkedUrls, ['./audio/Last-Christmas.mp3', './audio/bgm.mp3']);
+  assert.equal(ctrl.hasMp3Track(), true);
+  assert.equal(ctrl.unlockAudio().mode, 'mp3');
+  assert.equal(mp3Played, 1);
+
+  ctrl.toggleMute();
+  assert.equal(ctrl.isMuted(), true);
+  assert.equal(ctrl.switchMode(), 'synth');
+  assert.equal(mp3Paused, 1);
+  assert.equal(ctrl.isMuted(), true);
+  assert.equal(ctrl.switchMode(), 'mp3');
+  assert.equal(mp3Played, 2);
+  assert.equal(ctrl.isMuted(), true);
+});

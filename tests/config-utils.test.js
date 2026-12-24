@@ -32,3 +32,10 @@ test('damp is frame-rate independent and createRng is deterministic', () => {
   const a = createRng(7), b = createRng(7);
   assert.deepEqual([a(), a(), a()], [b(), b(), b()]);
 });
+
+test('CONFIG defines faster 7.5s build timeline, Last-Christmas.mp3, and fist banner message', () => {
+  assert.equal(CONFIG.timeline.complete, 7.5);
+  assert.equal(CONFIG.audio.mp3Url, './audio/Last-Christmas.mp3');
+  assert.equal(CONFIG.audio.fallbackMp3Url, './audio/bgm.mp3');
+  assert.equal(CONFIG.fistMessage, 'GIANG SINH VUI VE NHE');
+});

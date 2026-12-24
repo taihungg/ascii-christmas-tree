@@ -10,6 +10,7 @@ export function evaluateHandPose(landmarks, cfg = DEFAULT_CFG) {
       handSize: 0,
       isPointingUp: false,
       isOpenPalm: false,
+      isFist: false,
       fingertip: { x: 0.5, y: 0.5 },
       avgExtRatio: 0,
     };
@@ -24,6 +25,7 @@ export function evaluateHandPose(landmarks, cfg = DEFAULT_CFG) {
       handSize,
       isPointingUp: false,
       isOpenPalm: false,
+      isFist: false,
       fingertip: { x: 1 - landmarks[8].x, y: landmarks[8].y },
       avgExtRatio: 0,
     };
@@ -65,11 +67,21 @@ export function evaluateHandPose(landmarks, cfg = DEFAULT_CFG) {
     avgExtRatio > cfg.openPalmExtRatio &&
     thumbSpread > cfg.thumbSpreadRatio;
 
+  const isFist =
+    !isPointingUp &&
+    !isOpenPalm &&
+    isCurled(indexTipD, indexPipD) &&
+    isCurled(midTipD, midPipD) &&
+    isCurled(ringTipD, ringPipD) &&
+    isCurled(pinkyTipD, pinkyPipD) &&
+    avgExtRatio < cfg.fistExtRatio;
+
   return {
     valid: true,
     handSize,
     isPointingUp,
     isOpenPalm,
+    isFist,
     fingertip: { x: 1 - landmarks[8].x, y: landmarks[8].y },
     avgExtRatio,
   };
@@ -132,7 +144,7 @@ export class CircularTwirlDetector {
     this.lastMetrics = m;
 
     const matched =
-      this.samples.length >= 5 &&
+      this.samples.length >= 4 &&
       m.radius >= this.cfg.minTwirlRadius &&
       m.radius <= this.cfg.maxTwirlRadius &&
       Math.abs(m.signedAngle) >= this.cfg.minSweptAngle &&
@@ -143,7 +155,7 @@ export class CircularTwirlDetector {
       this.lastActiveMs = nowMs;
       const spanSec = Math.max(0.15, (this.samples[this.samples.length - 1].t - this.samples[0].t) / 1000);
       const angVel = Math.abs(m.signedAngle) / spanSec;
-      this.lastSpeed = clamp(angVel / 4.2, 0.85, 1.35);
+      this.lastSpeed = clamp(angVel / 3.4, 1.0, 1.45);
       return {
         isTwirling: true,
         speed: this.lastSpeed,
@@ -242,15 +254,15 @@ export class CircularTwirlDetector {
   }
 }
 
-export class OpenPalmDebouncer {
+export class PoseDebouncer {
   constructor(debounceMs = DEFAULT_CFG.openPalmDebounceMs) {
     this.debounceMs = debounceMs;
     this.sinceMs = null;
     this.active = false;
   }
 
-  update(rawOpenPalm, nowMs) {
-    if (!rawOpenPalm) {
+  update(rawActive, nowMs) {
+    if (!rawActive) {
       this.sinceMs = null;
       this.active = false;
       return false;
@@ -262,3 +274,5 @@ export class OpenPalmDebouncer {
     return this.active;
   }
 }
+
+export class OpenPalmDebouncer extends PoseDebouncer {}

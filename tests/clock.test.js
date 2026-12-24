@@ -60,3 +60,30 @@ test('detector with twirlGraceMs=0 plus stepClock freezes promptly without doubl
   }
   assert.equal(clock.buildRate, 0, `expected buildRate to freeze within 450ms, got ${clock.buildRate}`);
 });
+
+test('clock completes faster timeline (7.5s) and freezes rotationTime on fist', () => {
+  const s = createClockState(7.5);
+  for (let i = 0; i < 160; i++) {
+    stepClock(s, 0.05, { isTwirling: true, twirlSpeed: 1.0, isOpenPalm: false, isFist: false });
+  }
+  assert.equal(s.isComplete, true);
+  assert.equal(s.buildTime, 7.5);
+  assert.ok(s.rotationTime > 0);
+
+  const frozenRot = s.rotationTime;
+  const worldBefore = s.worldTime;
+  for (let i = 0; i < 30; i++) {
+    stepClock(s, 0.05, { isTwirling: true, twirlSpeed: 1.0, isOpenPalm: false, isFist: true });
+  }
+  assert.equal(s.isFrozen, true);
+  assert.equal(s.rotationTime, frozenRot);
+  assert.ok(s.worldTime > worldBefore + 1.0);
+  assert.ok(s.freezeFactor > 0.9);
+
+  for (let i = 0; i < 40; i++) {
+    stepClock(s, 0.05, { isTwirling: false, isOpenPalm: false, isFist: false });
+  }
+  assert.equal(s.isFrozen, false);
+  assert.ok(s.rotationTime > frozenRot);
+  assert.ok(s.freezeFactor < 0.05);
+});

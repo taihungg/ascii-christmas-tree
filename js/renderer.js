@@ -23,11 +23,13 @@ const RAMP_BAUBLE = toCodes('o%#@');
 const RAMP_LIGHT = toCodes('*o@#');
 const RAMP_GIFT = toCodes('=#%@');
 const RAY_CHARS = toCodes('-\\|/');
+const VORTEX_CHARS = toCodes('~*+@');
 const BANNER_COLORS = [
   [248, 68, 72],
   [255, 214, 84],
   [66, 206, 112],
 ];
+const BANNER_CSS_COLORS = ['#f84448', '#ffd654', '#42ce70'];
 
 const IS_LITTLE_ENDIAN =
   new Uint8Array(new Uint32Array([0x0a0b0c0d]).buffer)[0] === 0x0d;
@@ -102,7 +104,11 @@ const STAR_POLY = makeStarPolygon(1.0, 0.42);
 
 export function createAsciiRenderer(
   canvas,
-  { pixelRatio = 1, bannerMessage = CONFIG.defaultMessage } = {}
+  {
+    pixelRatio = 1,
+    bannerMessage = CONFIG.defaultMessage,
+    fistMessage = CONFIG.fistMessage,
+  } = {}
 ) {
   const ctx = canvas.getContext('2d', { alpha: false });
   const bgRgb = CONFIG.colors.bgRgb;
@@ -257,6 +263,21 @@ export function createAsciiRenderer(
     const power = (1 + 0.9 * flash + 0.45 * sparkleBoost) * (0.94 + 0.1 * Math.sin(worldTime * 4.5));
     const size = Math.max(1.3, layout.projScale * STAR_SIZE_FACTOR) * on * (1 + 0.06 * Math.sin(worldTime * 3.8));
 
+    // Expanding circular supernova shockwave when the topper star ignites
+    if (age < 1.15) {
+      const shockT = age / 1.15;
+      const shockR = size * (1.2 + shockT * 7.8);
+      const fade = (1 - shockT) * 0.95;
+      const steps = 40;
+      for (let i = 0; i < steps; i++) {
+        const a = (i / steps) * TAU;
+        const sc = Math.round(cx + (Math.cos(a) * shockR) / layout.aspect);
+        const sr = Math.round(cy + Math.sin(a) * shockR);
+        const ch = shockT < 0.35 ? 42 : shockT < 0.7 ? 43 : 46; // '*', '+', '.'
+        putCell(sc, sr, ch, (220 + 35 * (1 - shockT)) * fade, 232 * fade, 255 * fade);
+      }
+    }
+
     // 8 animated light rays (skip rays pointing straight down into the tree)
     for (let k = 0; k < 8; k++) {
       const ang = (k * TAU) / 8 + 0.1 * Math.sin(worldTime * 0.7);
@@ -302,7 +323,7 @@ export function createAsciiRenderer(
     if (buildTime < tl.msgStart || bannerText.length === 0) return;
     const row = layout.bannerRow;
     const x0 = Math.floor((layout.cols - bannerText.length) * 0.5);
-    const shown = Math.min(bannerText.length, Math.max(0, Math.floor((buildTime - tl.msgStart) * 14)));
+    const shown = Math.min(bannerText.length, Math.max(0, Math.floor((buildTime - tl.msgStart) * 28)));
 
     // Clear a calm dark band behind the greeting text so ground lines never clash
     const clearLeft = Math.max(0, x0 - 2);
@@ -323,28 +344,133 @@ export function createAsciiRenderer(
     }
   }
 
+  function drawBuildVortex(buildTime, worldTime, cosA, sinA) {
+    const tl = CONFIG.timeline;
+    if (buildTime <= 0.05 || buildTime > tl.growEnd + 0.55) return;
+    const progress = clamp((buildTime - tl.growStart) / Math.max(0.1, tl.growEnd - tl.growStart), 0, 1);
+    const frontierY = TREE_WORLD_BOUNDS.groundY + progress * (TREE_WORLD_BOUNDS.treeY1 - TREE_WORLD_BOUNDS.groundY);
+    const env = Math.max(0.18, 0.96 * Math.pow(1 - progress * 0.85, 0.82));
+    const fade = buildTime > tl.growEnd ? clamp(1 - (buildTime - tl.growEnd) / 0.55, 0, 1) : 1;
+
+    const ringCount = 34;
+    for (let i = 0; i < ringCount; i++) {
+      const a = (i / ringCount) * TAU + worldTime * 4.2;
+      const rad = env * (1.02 + 0.14 * Math.sin(worldTime * 7 + i * 0.9));
+      const wx = Math.cos(a) * rad;
+      const wz = Math.sin(a) * rad;
+      const wy = frontierY + 0.04 * Math.sin(a * 3 + worldTime * 5);
+      const p = projectPoint(wx, wy, wz, cosA, sinA, layout);
+      const isLead = i % 5 === 0;
+      const cr = (isLead ? 255 : 140) * fade;
+      const cg = (isLead ? 236 : 252) * fade;
+      const cb = (isLead ? 130 : 210) * fade;
+      putCell(Math.round(p.col), Math.round(p.row), VORTEX_CHARS[i % VORTEX_CHARS.length], cr, cg, cb, p.depth - 0.12);
+    }
+  }
+
+  function drawFistBanner(freezeFactor, worldTime) {
+    if (freezeFactor <= 0.01 || !fistMessage) return;
+    const starProj = projectPoint(0, TREE_WORLD_BOUNDS.starY, 0, 1, 0, layout);
+    const spaced = fistMessage.split('').join(' ');
+    const text = pxW >= 780 ? spaced : fistMessage;
+
+    const basePx = Math.min(44 * dpr, Math.max(18 * dpr, layout.fontPx * dpr * 2.55));
+    const fontFamily = 'ui-monospace, "Cascadia Mono", Consolas, Menlo, "DejaVu Sans Mono", monospace';
+    ctx.save();
+    ctx.font = `800 ${Math.round(basePx)}px ${fontFamily}`;
+    const isShortLandscape = pxH <= 460 * dpr;
+    const maxTextW = isShortLandscape ? pxW * 0.62 : pxW * 0.92;
+    const measuredW = ctx.measureText(text).width || 1;
+    const scaleFit = measuredW > maxTextW ? maxTextW / measuredW : 1;
+    const fontSize = Math.max(14 * dpr, Math.floor(basePx * scaleFit));
+    ctx.font = `800 ${fontSize}px ${fontFamily}`;
+
+    const totalW = ctx.measureText(text).width;
+    const starPixelY = offsetY + starProj.row * gh;
+    const minTopY = isShortLandscape ? 54 * dpr : fontSize * 0.85;
+    const targetY = clamp(
+      isShortLandscape ? starPixelY * 0.66 : starPixelY * 0.48,
+      minTopY,
+      Math.max(minTopY, pxH * 0.24)
+    );
+    const popScale = 0.92 + 0.08 * freezeFactor;
+
+    ctx.translate(pxW * 0.5, targetY);
+    ctx.scale(popScale, popScale);
+    ctx.globalAlpha = clamp(freezeFactor, 0, 1);
+
+    // Subtle dark halo behind the giant headline so stars/snow never clash with the letters
+    const padX = fontSize * 0.55;
+    const padY = fontSize * 0.36;
+    ctx.fillStyle = 'rgba(6, 9, 18, 0.72)';
+    ctx.beginPath();
+    if (typeof ctx.roundRect === 'function') {
+      ctx.roundRect(-totalW * 0.5 - padX, -fontSize * 0.5 - padY * 0.5, totalW + padX * 2, fontSize + padY, fontSize * 0.35);
+    } else {
+      ctx.rect(-totalW * 0.5 - padX, -fontSize * 0.5 - padY * 0.5, totalW + padX * 2, fontSize + padY);
+    }
+    ctx.fill();
+
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    let cursorX = -totalW * 0.5;
+    const colorShift = Math.floor(worldTime * 2.1);
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      const cwPx = ctx.measureText(ch).width;
+      if (ch !== ' ') {
+        const col = BANNER_CSS_COLORS[(Math.floor(i * 0.5) + colorShift) % 3];
+        const pulse = 0.84 + 0.22 * Math.sin(worldTime * 5.2 + i * 0.42);
+        ctx.fillStyle = col;
+        ctx.shadowColor = col;
+        ctx.shadowBlur = Math.round(fontSize * 0.42 * pulse);
+        ctx.fillText(ch, cursorX, 0);
+      }
+      cursorX += cwPx;
+    }
+    ctx.restore();
+  }
+
   function renderFrame({ clockState, treeData, rainState }) {
-    const { worldTime, buildTime, sparkleBoost } = clockState;
+    const { worldTime, buildTime, sparkleBoost, celebrationTime = -1, freezeFactor = 0 } = clockState;
+    const rotTime = clockState.rotationTime !== undefined ? clockState.rotationTime : worldTime;
     const { cols, rows, centerCol, centerRow, projScale, aspect } = layout;
-    const totalCells = cols * rows;
 
     charBuf.fill(0);
     zBuf.fill(1e9);
 
-    // 1. Twinkling starry night sky + receding perspective snowy ground
+    // 1. Twinkling starry night sky + receding perspective snowy ground (warm reflection once tree grows)
     for (let i = 0; i < starCount; i++) {
       const twinkle = 0.45 + 0.55 * Math.sin(worldTime * 2.1 + starPhase[i]);
       const br = starShade[i] * twinkle * 225;
       putCell(starCol[i], starRow[i], starChar[i], br * 0.88, br * 0.92, br * 1.08);
     }
+    const groundGlow = buildTime > 0.6 ? clamp((buildTime - 0.6) / 2.5, 0, 1) : 0;
+    const glowRadCols = Math.max(8, projScale * 0.36);
     for (let i = 0; i < groundCount; i++) {
+      const gc = groundCol[i];
+      const gr = groundRow[i];
       const br = groundShade[i] * 210;
-      putCell(groundCol[i], groundRow[i], groundChar[i], br * 0.72, br * 0.78, br * 0.98);
+      let rr = br * 0.72;
+      let gg = br * 0.78;
+      let bb = br * 0.98;
+      if (groundGlow > 0) {
+        const dc = Math.abs(gc - centerCol);
+        const dr = Math.abs(gr - (layout.bannerRow - 5));
+        const dNorm = Math.hypot(dc / glowRadCols, dr / 10);
+        if (dNorm < 1) {
+          const gAmt = groundGlow * (1 - dNorm) * (0.45 + 0.15 * Math.sin(worldTime * 2.6));
+          rr += (240 - rr) * gAmt * 0.45;
+          gg += (208 - gg) * gAmt * 0.52;
+          bb += (115 - bb) * gAmt * 0.25;
+        }
+      }
+      putCell(gc, gr, groundChar[i], rr, gg, bb);
     }
 
     // 2. Z-buffered 3D rotating ASCII Christmas tree (inlined hot loop — zero allocations)
     if (buildTime > 0 && treeData && treeData.count > 0) {
-      const angle = worldTime * 0.34;
+      const angle = rotTime * 0.36;
       const cosA = Math.cos(angle);
       const sinA = Math.sin(angle);
       const camZ = TREE_WORLD_BOUNDS.camZ;
@@ -356,7 +482,16 @@ export function createAsciiRenderer(
       const lz = 0.66;
 
       const waveY = -1.05 + ((worldTime * 0.92) % 2.45);
+      const celebWaveY = celebrationTime >= 0 ? -1.15 + (celebrationTime / 1.55) * 2.65 : -99;
       const showGrowRim = buildTime < CONFIG.timeline.growEnd + 0.6;
+      const garlandHeadU = clamp(
+        (buildTime - CONFIG.timeline.garlandStart) /
+          Math.max(0.1, CONFIG.timeline.garlandEnd - CONFIG.timeline.garlandStart),
+        0,
+        1
+      );
+      const garlandHeadY =
+        TREE_WORLD_BOUNDS.treeY0 + 0.15 + (TREE_WORLD_BOUNDS.treeY1 - TREE_WORLD_BOUNDS.treeY0 - 0.45) * garlandHeadU;
 
       const xs = treeData.x;
       const ys = treeData.y;
@@ -377,9 +512,21 @@ export function createAsciiRenderer(
         const gTime = growTimes[i];
         if (buildTime < gTime) continue;
 
-        const px = xs[i];
+        const age = buildTime - gTime;
+        const kind = kinds[i];
+
+        // Radial unfurl entrance animation for dramatic bottom-to-top materialization
+        let px = xs[i];
         const py = ys[i];
-        const pz = zs[i];
+        let pz = zs[i];
+        if (age < 0.30) {
+          const tUnfurl = age / 0.30;
+          const easeOut = 1 - (1 - tUnfurl) * (1 - tUnfurl);
+          const radial = pops[i] === 1 ? 0.78 + 0.22 * easeOut : 0.86 + 0.14 * easeOut;
+          px *= radial;
+          pz *= radial;
+        }
+
         const rz = px * sinA + pz * cosA;
         const depth = camZ - rz;
         if (depth < 0.25) continue;
@@ -394,7 +541,6 @@ export function createAsciiRenderer(
         if (depth >= zBuf[cellIdx]) continue;
         zBuf[cellIdx] = depth;
 
-        const kind = kinds[i];
         const rnx = nxs[i] * cosA - nzs[i] * sinA;
         const rnz = nxs[i] * sinA + nzs[i] * cosA;
         const rny = nys[i];
@@ -406,7 +552,6 @@ export function createAsciiRenderer(
         let bb = bs[i];
         let ramp = RAMP_NEEDLE;
 
-        const age = buildTime - gTime;
         if (kind === PART_KIND.INNER) {
           ramp = RAMP_INNER;
           light = 0.22;
@@ -417,7 +562,13 @@ export function createAsciiRenderer(
           ramp = RAMP_TRUNK;
         } else if (kind === PART_KIND.GARLAND) {
           ramp = RAMP_GARLAND;
-          light = 0.72 + 0.45 * Math.sin(worldTime * 3.8 + phases[i]);
+          light = 0.74 + 0.46 * Math.sin(worldTime * 3.8 + phases[i]);
+          if (buildTime < CONFIG.timeline.garlandEnd + 0.2 && Math.abs(py - garlandHeadY) < 0.09) {
+            rr = 255;
+            gg = 248;
+            bb = 190;
+            light = 1.35;
+          }
         } else if (kind === PART_KIND.BAUBLE) {
           ramp = RAMP_BAUBLE;
           light = ndotl > 0 ? 0.45 + 0.85 * Math.pow(ndotl, 1.4) : 0.4;
@@ -425,23 +576,44 @@ export function createAsciiRenderer(
           ramp = RAMP_LIGHT;
           const tw = 0.5 + 0.5 * Math.sin(worldTime * (4.2 + 1.8 * sparkleBoost) + phases[i]);
           light = 0.42 + (0.85 + 0.42 * sparkleBoost) * tw;
+          if (age < 0.22) {
+            light = 1.45;
+            rr = 255;
+            gg = 250;
+            bb = 210;
+          }
         } else if (kind === PART_KIND.GIFT) {
           ramp = RAMP_GIFT;
           light = ndotl > 0 ? 0.42 + 0.78 * ndotl : 0.35;
         }
 
-        // Bright snowy leading rim while the tree grows upward
-        if (showGrowRim && age < 0.22 && kind <= PART_KIND.TRUNK) {
-          const rim = 1 - age / 0.22;
-          rr += (245 - rr) * rim;
-          gg += (252 - gg) * rim;
-          bb += (248 - bb) * rim;
-          light = Math.max(light, 1.05);
+        // Cyan-white -> champagne-gold -> pine-green leading growth rim
+        if (showGrowRim && age < 0.30 && kind <= PART_KIND.TRUNK) {
+          const rim = 1 - age / 0.30;
+          const rimR = age < 0.14 ? 225 : 255;
+          const rimG = age < 0.14 ? 255 : 226;
+          const rimB = age < 0.14 ? 252 : 132;
+          rr += (rimR - rr) * rim;
+          gg += (rimG - gg) * rim;
+          bb += (rimB - bb) * rim;
+          light = Math.max(light, 1.18);
         }
 
         // Pop-in flash for baubles and base presents
-        if (pops[i] === 1 && age < 0.24) {
-          light += 0.55 * (1 - age / 0.24);
+        if (pops[i] === 1 && age < 0.28) {
+          light += 0.68 * (1 - age / 0.28);
+        }
+
+        // 100% completion celebratory golden wave sweeping upward
+        if (celebrationTime >= 0 && kind !== PART_KIND.INNER) {
+          const dCeleb = Math.abs(py - celebWaveY);
+          if (dCeleb < 0.28) {
+            const cBoost = (1 - dCeleb / 0.28) * clamp(1 - celebrationTime / 2.2, 0, 1);
+            rr += (255 - rr) * cBoost * 0.85;
+            gg += (242 - gg) * cBoost * 0.85;
+            bb += (175 - bb) * cBoost * 0.85;
+            light += cBoost * 0.85;
+          }
         }
 
         // Post-100% golden vertical shimmer wave
@@ -465,6 +637,9 @@ export function createAsciiRenderer(
         gBuf[cellIdx] = cg > 255 ? 255 : cg < 0 ? 0 : cg | 0;
         bBuf[cellIdx] = cb > 255 ? 255 : cb < 0 ? 0 : cb | 0;
       }
+
+      // Orbiting magic vortex energy ring around the rising tree frontier
+      drawBuildVortex(buildTime, worldTime, cosA, sinA);
     }
 
     // 3. Topper 5-pointed golden star & animated rays
@@ -567,6 +742,9 @@ export function createAsciiRenderer(
     }
 
     ctx.putImageData(imageData, 0, 0);
+
+    // 7. Giant shimmering top banner shown when user holds a closed fist
+    drawFistBanner(freezeFactor, worldTime);
   }
 
   return {

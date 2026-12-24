@@ -36,10 +36,10 @@ test('full tree bounds (star ray apex, widest gifts, banner) stay strictly insid
   }
 });
 
-test('banner and full sparkle star rays clear safeInsets (e.g. 72px fallback bar at bottom)', () => {
+test('banner and full sparkle star rays clear safeInsets (top banner + 72px fallback bar)', () => {
   for (const vp of VIEWPORTS) {
     for (const bottomInset of [20, 72]) {
-      const layout = computeGridLayout(vp.w, vp.h, { top: 14, bottom: bottomInset, left: 8, right: 8 });
+      const layout = computeGridLayout(vp.w, vp.h, { top: 52, bottom: bottomInset, left: 8, right: 8 });
       const starPos = projectPoint(0, TREE_WORLD_BOUNDS.starY, 0, 1, 0, layout);
       const maxRayRows = Math.max(1.3, layout.projScale * STAR_SIZE_FACTOR) * 1.06 * STAR_RAY_MAX_MULT;
       const rayApexRow = starPos.row - maxRayRows;

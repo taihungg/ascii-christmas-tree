@@ -3,6 +3,7 @@ import { CONFIG } from './config.js';
 import {
   CircularTwirlDetector,
   OpenPalmDebouncer,
+  PoseDebouncer,
   evaluateHandPose,
 } from './gestureMath.js';
 
@@ -24,6 +25,7 @@ export function createGestureController({
   // Grace window is owned solely by stepClock() to avoid double-stacked pause lag
   const twirlDetector = new CircularTwirlDetector({ ...CONFIG.gestures, twirlGraceMs: 0 });
   const openPalmDebouncer = new OpenPalmDebouncer(CONFIG.gestures.openPalmDebounceMs);
+  const fistDebouncer = new PoseDebouncer(CONFIG.gestures.fistDebounceMs);
   const overlayCtx = overlayCanvasEl ? overlayCanvasEl.getContext('2d') : null;
 
   let handLandmarker = null;
@@ -74,7 +76,7 @@ export function createGestureController({
     }
   }
 
-  function drawOverlay(nowMs, { isPointingUp, isTwirling, isOpenPalm, palmCenter }) {
+  function drawOverlay(nowMs, { isPointingUp, isTwirling, isOpenPalm, isFist, palmCenter }) {
     if (!overlayCtx || !overlayCanvasEl) return;
     resizeOverlay();
     const w = overlayCanvasEl.width;
@@ -83,6 +85,20 @@ export function createGestureController({
 
     while (trail.length > 0 && nowMs - trail[0].t > TRAIL_MAX_AGE_MS) {
       trail.shift();
+    }
+
+    if (isFist && palmCenter) {
+      const px = palmCenter.x * w;
+      const py = palmCenter.y * h;
+      overlayCtx.save();
+      overlayCtx.strokeStyle = 'rgba(180, 236, 255, 0.9)';
+      overlayCtx.lineWidth = 2.5;
+      overlayCtx.setLineDash([4, 3]);
+      overlayCtx.beginPath();
+      overlayCtx.arc(px, py, Math.min(w, h) * 0.16, 0, Math.PI * 2);
+      overlayCtx.stroke();
+      overlayCtx.restore();
+      return;
     }
 
     if (isOpenPalm && palmCenter) {
@@ -131,16 +147,19 @@ export function createGestureController({
     if (!result.landmarks || result.landmarks.length === 0) {
       const dec = twirlDetector.decay(nowMs);
       openPalmDebouncer.update(false, nowMs);
+      fistDebouncer.update(false, nowMs);
       drawOverlay(nowMs, {
         isPointingUp: false,
         isTwirling: dec.isTwirling,
         isOpenPalm: false,
+        isFist: false,
         palmCenter: null,
       });
       onGestureUpdate({
         isTwirling: dec.isTwirling,
         twirlSpeed: dec.speed,
         isOpenPalm: false,
+        isFist: false,
         handDetected: false,
         activeLabel: 'idle',
       });
@@ -153,16 +172,19 @@ export function createGestureController({
     if (!pose.valid) {
       const dec = twirlDetector.decay(nowMs);
       openPalmDebouncer.update(false, nowMs);
+      fistDebouncer.update(false, nowMs);
       drawOverlay(nowMs, {
         isPointingUp: false,
         isTwirling: dec.isTwirling,
         isOpenPalm: false,
+        isFist: false,
         palmCenter: null,
       });
       onGestureUpdate({
         isTwirling: dec.isTwirling,
         twirlSpeed: dec.speed,
         isOpenPalm: false,
+        isFist: false,
         handDetected: false,
         activeLabel: 'too-far',
       });
@@ -171,9 +193,10 @@ export function createGestureController({
     }
 
     const palmActive = openPalmDebouncer.update(pose.isOpenPalm, nowMs);
+    const fistActive = !palmActive && fistDebouncer.update(pose.isFist, nowMs);
     let twirlState;
-    if (palmActive) {
-      // Mutual exclusion: open palm cleanly resets twirl winding history
+    if (palmActive || fistActive) {
+      // Mutual exclusion: open palm or fist cleanly resets twirl winding history
       twirlDetector.reset();
       trail.length = 0;
       twirlState = { isTwirling: false, speed: 0, signedAngle: 0, radius: 0, consistency: 0 };
@@ -195,27 +218,31 @@ export function createGestureController({
       isPointingUp: pose.isPointingUp,
       isTwirling: twirlState.isTwirling,
       isOpenPalm: palmActive,
+      isFist: fistActive,
       palmCenter,
     });
 
-    const activeLabel = palmActive
-      ? 'open-palm'
-      : twirlState.isTwirling
-        ? 'twirling'
-        : pose.isPointingUp
-          ? 'pointing'
-          : 'hand';
+    const activeLabel = fistActive
+      ? 'fist'
+      : palmActive
+        ? 'open-palm'
+        : twirlState.isTwirling
+          ? 'twirling'
+          : pose.isPointingUp
+            ? 'pointing'
+            : 'hand';
 
     onGestureUpdate({
       isTwirling: twirlState.isTwirling,
       twirlSpeed: twirlState.speed,
       isOpenPalm: palmActive,
+      isFist: fistActive,
       handDetected: true,
       activeLabel,
     });
 
     onDebugChange(
-      `size ${pose.handSize.toFixed(3)} · ext ${pose.avgExtRatio.toFixed(2)} · ang ${twirlState.signedAngle.toFixed(2)} · rad ${twirlState.radius.toFixed(2)} · cons ${twirlState.consistency.toFixed(2)} · ${activeLabel}`
+      `size ${pose.handSize.toFixed(3)} · ext ${pose.avgExtRatio.toFixed(2)} · ang ${twirlState.signedAngle.toFixed(2)} · rad ${twirlState.radius.toFixed(2)} · fist ${fistActive ? 1 : 0} · ${activeLabel}`
     );
   }
 
@@ -251,6 +278,7 @@ export function createGestureController({
           isTwirling: false,
           twirlSpeed: 0,
           isOpenPalm: false,
+          isFist: false,
           handDetected: false,
           activeLabel: 'error',
         });

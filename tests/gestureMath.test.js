@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { evaluateHandPose, CircularTwirlDetector, OpenPalmDebouncer } from '../js/gestureMath.js';
+import {
+  evaluateHandPose,
+  CircularTwirlDetector,
+  OpenPalmDebouncer,
+  PoseDebouncer,
+} from '../js/gestureMath.js';
 
 function makeHand({ scale = 0.2, indexUp = false, openAll = false, tipOffset = { x: 0, y: 0 } }) {
   const lm = Array.from({ length: 21 }, () => ({ x: 0.5, y: 0.7, z: 0 }));
@@ -111,4 +116,22 @@ test('CircularTwirlDetector stays immune to +/-10% handSize jitter off-center', 
     if (res.isTwirling) hits += 1;
   }
   assert.ok(hits >= 6, `expected tiny off-center circle to detect reliably with scale jitter, got ${hits}/20`);
+});
+
+test('evaluateHandPose detects closed fist and PoseDebouncer debounces steady holds', () => {
+  const fistHand = makeHand({ scale: 0.18, indexUp: false, openAll: false });
+  const f = evaluateHandPose(fistHand);
+  assert.equal(f.valid, true);
+  assert.equal(f.isFist, true);
+  assert.equal(f.isPointingUp, false);
+  assert.equal(f.isOpenPalm, false);
+
+  assert.equal(evaluateHandPose(makeHand({ scale: 0.18, indexUp: true })).isFist, false);
+  assert.equal(evaluateHandPose(makeHand({ scale: 0.18, openAll: true })).isFist, false);
+
+  const db = new PoseDebouncer(150);
+  assert.equal(db.update(true, 0), false);
+  assert.equal(db.update(true, 100), false);
+  assert.equal(db.update(true, 150), true);
+  assert.equal(db.update(false, 200), false);
 });

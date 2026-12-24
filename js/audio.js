@@ -3,6 +3,7 @@ import { LAST_CHRISTMAS_SCORE, collectEventsInWindow, midiToFreq } from './audio
 
 export function createAudioController({
   mp3Url = CONFIG.audio.mp3Url,
+  fallbackMp3Url = CONFIG.audio.fallbackMp3Url,
   fetchFn = typeof fetch === 'function' ? fetch : null,
   AudioCtor = typeof Audio === 'function' ? Audio : null,
   AudioContextCtor =
@@ -11,6 +12,7 @@ export function createAudioController({
       : null,
 } = {}) {
   let hasMp3 = false;
+  let resolvedMp3Url = mp3Url;
   let mode = 'none';
   let muted = false;
   let bgmAudio = null;
@@ -21,24 +23,42 @@ export function createAudioController({
   let nextBeat = 0;
   let lastScheduleTime = 0;
 
-  async function probeMp3() {
-    if (!fetchFn || !mp3Url) {
-      hasMp3 = false;
+  async function probeUrl(url) {
+    if (!fetchFn || !url) return false;
+    try {
+      const res = await fetchFn(url, { method: 'HEAD' });
+      return Boolean(res && res.ok);
+    } catch {
       return false;
     }
-    try {
-      const res = await fetchFn(mp3Url, { method: 'HEAD' });
-      hasMp3 = Boolean(res && res.ok);
-    } catch {
-      hasMp3 = false;
+  }
+
+  async function probeMp3() {
+    if (await probeUrl(mp3Url)) {
+      resolvedMp3Url = mp3Url;
+      hasMp3 = true;
+      return true;
     }
-    return hasMp3;
+    if (fallbackMp3Url && fallbackMp3Url !== mp3Url && (await probeUrl(fallbackMp3Url))) {
+      resolvedMp3Url = fallbackMp3Url;
+      hasMp3 = true;
+      return true;
+    }
+    hasMp3 = false;
+    return false;
   }
 
   function clearFade() {
     if (fadeTimer !== null) {
       clearInterval(fadeTimer);
       fadeTimer = null;
+    }
+  }
+
+  function clearScheduler() {
+    if (scheduleTimer !== null) {
+      clearInterval(scheduleTimer);
+      scheduleTimer = null;
     }
   }
 
@@ -161,26 +181,46 @@ export function createAudioController({
     lastScheduleTime = horizon;
   }
 
+  function stopSynth() {
+    clearScheduler();
+    if (masterGain && audioCtx) {
+      masterGain.gain.cancelScheduledValues?.(audioCtx.currentTime);
+      masterGain.gain.setValueAtTime(
+        Math.max(0.0001, masterGain.gain.value || 0.0001),
+        audioCtx.currentTime
+      );
+      masterGain.gain.linearRampToValueAtTime(0.0001, audioCtx.currentTime + 0.08);
+    }
+  }
+
+  function stopMp3() {
+    clearFade();
+    bgmAudio?.pause?.();
+  }
+
   function startSynthSync() {
     if (!AudioContextCtor) {
       mode = 'none';
       return { mode };
     }
     try {
-      audioCtx = new AudioContextCtor();
+      if (!audioCtx) {
+        audioCtx = new AudioContextCtor();
+        masterGain = audioCtx.createGain();
+        masterGain.connect(audioCtx.destination);
+      }
       audioCtx.resume?.();
-      masterGain = audioCtx.createGain();
-      const targetGain = muted ? 0 : CONFIG.audio.masterGain;
+      const targetGain = muted ? 0.0001 : CONFIG.audio.masterGain;
+      masterGain.gain.cancelScheduledValues?.(audioCtx.currentTime);
       masterGain.gain.setValueAtTime(0.0001, audioCtx.currentTime);
       masterGain.gain.linearRampToValueAtTime(
         Math.max(0.0001, targetGain),
-        audioCtx.currentTime + CONFIG.audio.fadeInSec
+        audioCtx.currentTime + CONFIG.audio.fadeInSec * 0.6
       );
-      masterGain.connect(audioCtx.destination);
       mode = 'synth';
-      nextBeat = 0;
       lastScheduleTime = audioCtx.currentTime + 0.02;
       pumpSynth();
+      clearScheduler();
       scheduleTimer = setInterval(pumpSynth, CONFIG.audio.scheduleIntervalMs);
       if (scheduleTimer && typeof scheduleTimer.unref === 'function') {
         scheduleTimer.unref();
@@ -194,8 +234,10 @@ export function createAudioController({
 
   function startMp3Sync() {
     try {
-      bgmAudio = new AudioCtor(mp3Url);
-      bgmAudio.loop = true;
+      if (!bgmAudio) {
+        bgmAudio = new AudioCtor(resolvedMp3Url);
+        bgmAudio.loop = true;
+      }
       bgmAudio.volume = 0;
       bgmAudio.muted = muted;
       const playPromise = bgmAudio.play();
@@ -241,12 +283,29 @@ export function createAudioController({
     return startSynthSync();
   }
 
+  function setMode(targetMode) {
+    if (targetMode === 'mp3' && hasMp3 && AudioCtor) {
+      stopSynth();
+      return startMp3Sync().mode;
+    }
+    if (targetMode === 'synth') {
+      stopMp3();
+      return startSynthSync().mode;
+    }
+    return mode;
+  }
+
+  function switchMode() {
+    if (!hasMp3 || !AudioCtor) return mode;
+    return mode === 'mp3' ? setMode('synth') : setMode('mp3');
+  }
+
   function toggleMute() {
     muted = !muted;
     if (bgmAudio) {
       bgmAudio.muted = muted;
     }
-    if (masterGain && audioCtx) {
+    if (masterGain && audioCtx && mode === 'synth') {
       const target = muted ? 0.0001 : CONFIG.audio.masterGain;
       masterGain.gain.cancelScheduledValues?.(audioCtx.currentTime);
       masterGain.gain.setValueAtTime(
@@ -261,7 +320,10 @@ export function createAudioController({
   return {
     probeMp3,
     unlockAudio,
+    setMode,
+    switchMode,
     toggleMute,
+    hasMp3Track: () => hasMp3,
     isMuted: () => muted,
     getMode: () => mode,
   };
