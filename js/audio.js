@@ -112,6 +112,12 @@ export function createAudioController({
     const { bpm, loopBeats, lead, pad, bass } = LAST_CHRISTMAS_SCORE;
     const secPerBeat = 60 / bpm;
     const now = audioCtx.currentTime;
+    // Guard against background tab suspension: resync instead of firing a burst of stale oscillators
+    if (now - lastScheduleTime > 0.5) {
+      nextBeat = (nextBeat + (now - lastScheduleTime) / secPerBeat) % loopBeats;
+      lastScheduleTime = now + 0.02;
+      return;
+    }
     const horizon = now + CONFIG.audio.lookaheadSec;
     const elapsedSec = Math.max(0, horizon - lastScheduleTime);
     if (elapsedSec <= 0) return;

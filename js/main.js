@@ -31,6 +31,7 @@ const renderer = createAsciiRenderer(canvas, {
 
 const audio = createAudioController();
 const pointerTwirl = new CircularTwirlDetector({
+  twirlGraceMs: 0,
   minTwirlRadius: 0.08,
   maxTwirlRadius: 1.65,
   minSweptAngle: 1.35,
@@ -63,6 +64,12 @@ const gestures = createGestureController({
   },
   onDebugChange(text) {
     ui.setDebug(text);
+  },
+  onFatalError() {
+    ui.setCameraVisible(false);
+    fallbackVisible = true;
+    ui.setFallbackVisible(true);
+    handleResize();
   },
 });
 

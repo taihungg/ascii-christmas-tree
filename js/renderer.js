@@ -1,5 +1,11 @@
 import { CONFIG } from './config.js';
-import { TREE_WORLD_BOUNDS, computeGridLayout, projectPoint } from './layout.js';
+import {
+  STAR_RAY_MAX_MULT,
+  STAR_SIZE_FACTOR,
+  TREE_WORLD_BOUNDS,
+  computeGridLayout,
+  projectPoint,
+} from './layout.js';
 import { GIFT_PALETTES, GIFT_SPRITES } from './rain.js';
 import { PART_KIND } from './treeData.js';
 import { clamp, createRng, smoothstep } from './utils.js';
@@ -249,7 +255,7 @@ export function createAsciiRenderer(
     const baseG = sg[1] + (255 - sg[1]) * flash;
     const baseB = sg[2] + (255 - sg[2]) * flash;
     const power = (1 + 0.9 * flash + 0.45 * sparkleBoost) * (0.94 + 0.1 * Math.sin(worldTime * 4.5));
-    const size = Math.max(1.8, layout.projScale * 0.044) * on * (1 + 0.06 * Math.sin(worldTime * 3.8));
+    const size = Math.max(1.3, layout.projScale * STAR_SIZE_FACTOR) * on * (1 + 0.06 * Math.sin(worldTime * 3.8));
 
     // 8 animated light rays (skip rays pointing straight down into the tree)
     for (let k = 0; k < 8; k++) {
@@ -258,10 +264,11 @@ export function createAsciiRenderer(
       if (sa > 0.35) continue;
       const ca = Math.cos(ang);
       const evenScale = k % 2 === 0 ? 1.0 : 0.65;
-      const reach =
+      const rawReach =
         size *
         (2.4 + 0.65 * Math.sin(worldTime * 3.1 + k * 1.3) + 0.85 * sparkleBoost) *
         evenScale;
+      const reach = Math.min(rawReach, size * STAR_RAY_MAX_MULT, Math.max(1.5, cy - 1));
       const deg = ((ang * 180) / Math.PI) % 180;
       const normDeg = deg < 0 ? deg + 180 : deg;
       const rayCode = RAY_CHARS[Math.round(normDeg / 45) % 4];

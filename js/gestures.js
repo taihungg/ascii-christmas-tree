@@ -19,8 +19,10 @@ export function createGestureController({
   onGestureUpdate = () => {},
   onStatusChange = () => {},
   onDebugChange = () => {},
+  onFatalError = () => {},
 } = {}) {
-  const twirlDetector = new CircularTwirlDetector(CONFIG.gestures);
+  // Grace window is owned solely by stepClock() to avoid double-stacked pause lag
+  const twirlDetector = new CircularTwirlDetector({ ...CONFIG.gestures, twirlGraceMs: 0 });
   const openPalmDebouncer = new OpenPalmDebouncer(CONFIG.gestures.openPalmDebounceMs);
   const overlayCtx = overlayCanvasEl ? overlayCanvasEl.getContext('2d') : null;
 
@@ -238,7 +240,22 @@ export function createGestureController({
       consecutiveErrors += 1;
       if (consecutiveErrors === ERROR_LIMIT) {
         console.warn(`[ascii-tree] Gesture detection failed ${ERROR_LIMIT} frames in a row.`, err);
+        active = false;
+        running = false;
+        const stream = videoEl?.srcObject;
+        if (stream && typeof stream.getTracks === 'function') {
+          stream.getTracks().forEach((t) => t.stop());
+        }
+        if (videoEl) videoEl.srcObject = null;
+        onGestureUpdate({
+          isTwirling: false,
+          twirlSpeed: 0,
+          isOpenPalm: false,
+          handDetected: false,
+          activeLabel: 'error',
+        });
         onStatusChange('Nhận diện tay lỗi · Dùng chuột/chạm');
+        onFatalError();
       }
     }
   }

@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { computeGridLayout, projectPoint, TREE_WORLD_BOUNDS } from '../js/layout.js';
+import {
+  computeGridLayout,
+  projectPoint,
+  TREE_WORLD_BOUNDS,
+  STAR_SIZE_FACTOR,
+  STAR_RAY_MAX_MULT,
+} from '../js/layout.js';
 import { buildTreeData, PART_KIND } from '../js/treeData.js';
 
 const VIEWPORTS = [
@@ -32,17 +38,21 @@ test('full tree bounds (star ray apex, widest gifts, banner) stay strictly insid
 
 test('banner and full sparkle star rays clear safeInsets (e.g. 72px fallback bar at bottom)', () => {
   for (const vp of VIEWPORTS) {
-    const layout = computeGridLayout(vp.w, vp.h, { top: 14, bottom: 72, left: 8, right: 8 });
-    const starTop = projectPoint(0, TREE_WORLD_BOUNDS.starY + 0.24, 0, 1, 0, layout);
-    const baseBottom = projectPoint(0, TREE_WORLD_BOUNDS.groundY, TREE_WORLD_BOUNDS.maxRadius, 1, 0, layout);
-    const bannerBottomPx = (layout.bannerRow + 1) * layout.ch;
+    for (const bottomInset of [20, 72]) {
+      const layout = computeGridLayout(vp.w, vp.h, { top: 14, bottom: bottomInset, left: 8, right: 8 });
+      const starPos = projectPoint(0, TREE_WORLD_BOUNDS.starY, 0, 1, 0, layout);
+      const maxRayRows = Math.max(1.3, layout.projScale * STAR_SIZE_FACTOR) * 1.06 * STAR_RAY_MAX_MULT;
+      const rayApexRow = starPos.row - maxRayRows;
+      const baseBottom = projectPoint(0, TREE_WORLD_BOUNDS.groundY, TREE_WORLD_BOUNDS.maxRadius, 1, 0, layout);
+      const bannerBottomPx = (layout.bannerRow + 1) * layout.ch;
 
-    assert.ok(starTop.row >= 1, `${vp.name}: star ray apex clipped top (${starTop.row})`);
-    assert.ok(layout.bannerRow > baseBottom.row, `${vp.name}: banner overlaps tree base`);
-    assert.ok(
-      bannerBottomPx <= vp.h - 72,
-      `${vp.name}: banner bottom (${bannerBottomPx}px) collides with 72px bottom inset (h=${vp.h}px)`
-    );
+      assert.ok(rayApexRow >= 1, `${vp.name} (bottom=${bottomInset}): star ray apex clipped top (${rayApexRow.toFixed(2)})`);
+      assert.ok(layout.bannerRow > baseBottom.row, `${vp.name} (bottom=${bottomInset}): banner overlaps tree base`);
+      assert.ok(
+        bannerBottomPx <= vp.h - bottomInset,
+        `${vp.name} (bottom=${bottomInset}): banner bottom (${bannerBottomPx}px) collides with inset`
+      );
+    }
   }
 });
 

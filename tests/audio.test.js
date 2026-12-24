@@ -93,3 +93,70 @@ test('unlockAudio starts synchronously in mp3 mode when pre-probe found bgm.mp3,
   assert.equal(synthCtrl.toggleMute(), false);
   assert.equal(synthCtrl.isMuted(), false);
 });
+
+test('synth scheduler resyncs cleanly after long background tab suspension without oscillator burst', async () => {
+  let oscCount = 0;
+  let fakeCtx = null;
+  let intervalCb = null;
+  const origSetInterval = globalThis.setInterval;
+  const origClearInterval = globalThis.clearInterval;
+  globalThis.setInterval = (fn) => {
+    intervalCb = fn;
+    return { unref() {} };
+  };
+  globalThis.clearInterval = () => {};
+
+  class JumpingAudioCtx {
+    constructor() {
+      this.currentTime = 0;
+      this.destination = {};
+      fakeCtx = this;
+    }
+    resume() {
+      return Promise.resolve();
+    }
+    createGain() {
+      return {
+        gain: {
+          value: 1,
+          setValueAtTime() {},
+          linearRampToValueAtTime() {},
+          exponentialRampToValueAtTime() {},
+          cancelScheduledValues() {},
+        },
+        connect() {},
+      };
+    }
+    createBiquadFilter() {
+      return { type: 'lowpass', frequency: { value: 2000 }, connect() {} };
+    }
+    createOscillator() {
+      oscCount += 1;
+      return {
+        type: 'sine',
+        frequency: { value: 440, setValueAtTime() {} },
+        connect() {},
+        start() {},
+        stop() {},
+      };
+    }
+  }
+
+  try {
+    const ctrl = createAudioController({
+      fetchFn: async () => ({ ok: false }),
+      AudioContextCtor: JumpingAudioCtx,
+    });
+    await ctrl.probeMp3();
+    ctrl.unlockAudio();
+    const afterStartCount = oscCount;
+    // Simulate 60-second background tab suspension
+    fakeCtx.currentTime = 60;
+    intervalCb();
+    const burst = oscCount - afterStartCount;
+    assert.ok(burst <= 12, `expected no oscillator burst after tab resume, got ${burst} new oscillators`);
+  } finally {
+    globalThis.setInterval = origSetInterval;
+    globalThis.clearInterval = origClearInterval;
+  }
+});

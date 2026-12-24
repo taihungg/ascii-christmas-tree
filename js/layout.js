@@ -10,6 +10,9 @@ export const TREE_WORLD_BOUNDS = {
   camY: -0.02,
 };
 
+export const STAR_SIZE_FACTOR = 0.038;
+export const STAR_RAY_MAX_MULT = 3.9;
+
 export function computeGridLayout(viewportW, viewportH, safeInsets = {}) {
   const safeW = Math.max(300, Math.floor(viewportW || 1280));
   const safeH = Math.max(300, Math.floor(viewportH || 720));
@@ -27,11 +30,12 @@ export function computeGridLayout(viewportW, viewportH, safeInsets = {}) {
   const rows = Math.max(40, Math.floor(safeH / ch));
 
   const padTop = Math.max(2, Math.ceil((safeInsets.top || 0) / ch) + 1);
-  const padBottom = Math.max(4, Math.ceil((safeInsets.bottom || 0) / ch) + 3);
+  const padBottom = Math.max(4, Math.ceil((safeInsets.bottom || 0) / ch) + 4);
   const padX = Math.max(2, Math.ceil(Math.max(safeInsets.left || 0, safeInsets.right || 0) / cw) + 1);
 
   const { starY, groundY, maxRadius, camZ, camY } = TREE_WORLD_BOUNDS;
-  const topUnits = (starY + 0.24 - camY) / camZ;
+  const starRayReserve = STAR_SIZE_FACTOR * 1.06 * STAR_RAY_MAX_MULT + 0.015;
+  const topUnits = (starY - camY) / camZ + starRayReserve;
   const botUnits = (camY - groundY) / (camZ - maxRadius);
   const maxHorizRatio = maxRadius / Math.sqrt(camZ * camZ - maxRadius * maxRadius);
 

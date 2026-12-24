@@ -81,6 +81,7 @@ export class CircularTwirlDetector {
     this.samples = [];
     this.smoothX = null;
     this.smoothY = null;
+    this.smoothScale = null;
     this.lastActiveMs = -Infinity;
     this.lastSampleMs = -Infinity;
     this.lastSpeed = 1.0;
@@ -91,6 +92,7 @@ export class CircularTwirlDetector {
     this.samples = [];
     this.smoothX = null;
     this.smoothY = null;
+    this.smoothScale = null;
     this.lastActiveMs = -Infinity;
     this.lastSampleMs = -Infinity;
     this.lastSpeed = 1.0;
@@ -99,26 +101,27 @@ export class CircularTwirlDetector {
 
   pushSample(x, y, scale, nowMs) {
     const safeScale = Math.max(scale || 0, 1e-4);
-    const nx = x / safeScale;
-    const ny = y / safeScale;
 
     if (this.lastSampleMs > -Infinity && nowMs - this.lastSampleMs > this.cfg.poseBreakMs) {
       this.samples = [];
       this.smoothX = null;
       this.smoothY = null;
+      this.smoothScale = null;
     }
 
     const alpha = 0.5;
     if (this.smoothX === null) {
-      this.smoothX = nx;
-      this.smoothY = ny;
+      this.smoothX = x;
+      this.smoothY = y;
+      this.smoothScale = safeScale;
     } else {
-      this.smoothX = this.smoothX * (1 - alpha) + nx * alpha;
-      this.smoothY = this.smoothY * (1 - alpha) + ny * alpha;
+      this.smoothX = this.smoothX * (1 - alpha) + x * alpha;
+      this.smoothY = this.smoothY * (1 - alpha) + y * alpha;
+      this.smoothScale = this.smoothScale * (1 - alpha) + safeScale * alpha;
     }
 
     this.lastSampleMs = nowMs;
-    this.samples.push({ x: this.smoothX, y: this.smoothY, t: nowMs });
+    this.samples.push({ x: this.smoothX, y: this.smoothY, scale: this.smoothScale, t: nowMs });
 
     const cutoff = nowMs - this.cfg.twirlWindowMs;
     while (this.samples.length > 0 && this.samples[0].t < cutoff) {
@@ -158,6 +161,7 @@ export class CircularTwirlDetector {
       this.samples = [];
       this.smoothX = null;
       this.smoothY = null;
+      this.smoothScale = null;
     }
     return this._graceResult(nowMs);
   }
@@ -180,20 +184,23 @@ export class CircularTwirlDetector {
 
     let cx = 0;
     let cy = 0;
+    let scaleSum = 0;
     for (let i = 0; i < n; i++) {
       cx += this.samples[i].x;
       cy += this.samples[i].y;
+      scaleSum += this.samples[i].scale;
     }
     cx /= n;
     cy /= n;
+    const avgScale = Math.max(scaleSum / n, 1e-4);
 
     let rSum = 0;
     let sxx = 0;
     let syy = 0;
     let sxy = 0;
     for (let i = 0; i < n; i++) {
-      const dx = this.samples[i].x - cx;
-      const dy = this.samples[i].y - cy;
+      const dx = (this.samples[i].x - cx) / avgScale;
+      const dy = (this.samples[i].y - cy) / avgScale;
       rSum += Math.hypot(dx, dy);
       sxx += dx * dx;
       syy += dy * dy;
@@ -210,13 +217,13 @@ export class CircularTwirlDetector {
 
     let signedAngle = 0;
     let absAngle = 0;
-    let prevDx = this.samples[0].x - cx;
-    let prevDy = this.samples[0].y - cy;
+    let prevDx = (this.samples[0].x - cx) / avgScale;
+    let prevDy = (this.samples[0].y - cy) / avgScale;
     let prevLen = Math.hypot(prevDx, prevDy);
 
     for (let i = 1; i < n; i++) {
-      const dx = this.samples[i].x - cx;
-      const dy = this.samples[i].y - cy;
+      const dx = (this.samples[i].x - cx) / avgScale;
+      const dy = (this.samples[i].y - cy) / avgScale;
       const len = Math.hypot(dx, dy);
       if (prevLen > 1e-5 && len > 1e-5) {
         const cross = prevDx * dy - prevDy * dx;

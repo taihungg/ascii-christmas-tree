@@ -87,3 +87,28 @@ test('OpenPalmDebouncer requires ~160ms steady hold before firing', () => {
   assert.equal(db.update(true, 170), true);
   assert.equal(db.update(false, 220), false);
 });
+
+test('CircularTwirlDetector stays immune to +/-10% handSize jitter off-center', () => {
+  const stationary = new CircularTwirlDetector();
+  for (let i = 0; i < 20; i++) {
+    const jitterScale = 0.08 * (1 + (i % 2 === 0 ? 0.1 : -0.1));
+    const res = stationary.pushSample(0.85, 0.4, jitterScale, i * 50);
+    assert.equal(res.isTwirling, false, `stationary off-center hand false-triggered at i=${i}`);
+  }
+
+  const smallCircle = new CircularTwirlDetector();
+  let hits = 0;
+  for (let i = 0; i < 20; i++) {
+    const jitterScale = 0.08 * (1 + (i % 2 === 0 ? 0.1 : -0.1));
+    const a = (i / 10) * Math.PI * 1.6;
+    const r = 0.12 * 0.08;
+    const res = smallCircle.pushSample(
+      0.85 + Math.cos(a) * r,
+      0.4 + Math.sin(a) * r,
+      jitterScale,
+      i * 50
+    );
+    if (res.isTwirling) hits += 1;
+  }
+  assert.ok(hits >= 6, `expected tiny off-center circle to detect reliably with scale jitter, got ${hits}/20`);
+});
