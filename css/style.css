@@ -91,11 +91,18 @@ html, body {
 
 .onboarding-card h1,
 #help-modal h1 {
-  margin: 0 0 20px;
+  margin: 0 0 6px;
   font-size: clamp(20px, 4.4vw, 26px);
   font-weight: 600;
   letter-spacing: 0.04em;
   color: var(--gold-light);
+}
+
+.camera-note {
+  margin: 0 0 18px;
+  font-size: 12px;
+  color: var(--text-dim);
+  letter-spacing: 0.01em;
 }
 
 .gesture-list {
@@ -497,8 +504,13 @@ html, body {
 
   .onboarding-card h1,
   #help-modal h1 {
-    margin: 0 0 8px;
+    margin: 0 0 4px;
     font-size: 17px;
+  }
+
+  .camera-note {
+    margin: 0 0 8px;
+    font-size: 11px;
   }
 
   .gesture-list {
