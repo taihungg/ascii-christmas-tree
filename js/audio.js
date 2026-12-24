@@ -277,10 +277,13 @@ export function createAudioController({
 
   function unlockAudio() {
     if (mode !== 'none') return { mode };
+    if (AudioContextCtor) {
+      return startSynthSync();
+    }
     if (hasMp3 && AudioCtor) {
       return startMp3Sync();
     }
-    return startSynthSync();
+    return { mode: 'none' };
   }
 
   function setMode(targetMode) {

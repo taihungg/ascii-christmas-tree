@@ -4,8 +4,32 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#08090f">
-  <title>ASCII Christmas Tree · Cây Thông Noel 3D Điều Khiển Bằng Cử Chỉ</title>
-  <meta name="description" content="Cây thông Noel ASCII 3D xoay theo thời gian thực trên HTML5 Canvas, điều khiển bằng cử chỉ tay qua webcam hoặc chuột/chạm.">
+  <title>Merry Christmas!!! · From Brian Nguyen</title>
+  <meta name="description" content="Trải nghiệm cây thông Noel 3D ASCII điều khiển bằng cử chỉ tay kèm nhạc Giáng sinh. Xoay ngón trỏ dựng cây, xòe tay gọi mưa quà, nắm tay nhận lời chúc!">
+  <meta name="author" content="Brian Nguyen">
+
+  <!-- Christmas Favicons -->
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png">
+
+  <!-- Open Graph (Facebook, Instagram, Zalo, Messenger) -->
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="vi_VN">
+  <meta property="og:site_name" content="Merry Christmas · From Brian Nguyen">
+  <meta property="og:title" content="Merry Christmas!!! 🎄 From Brian Nguyen">
+  <meta property="og:description" content="Trải nghiệm cây thông Noel 3D ASCII điều khiển bằng cử chỉ tay kèm nhạc Giáng sinh. Xoay ngón trỏ dựng cây, xòe tay gọi mưa quà, nắm tay nhận lời chúc!">
+  <meta property="og:image" content="/assets/og-image.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Cây thông Noel 3D ASCII phát sáng với ngôi sao vàng, hộp quà và lời chúc Merry Christmas 2026">
+
+  <!-- Twitter / X Card -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Merry Christmas!!! 🎄 From Brian Nguyen">
+  <meta name="twitter:description" content="Trải nghiệm cây thông Noel 3D ASCII điều khiển bằng cử chỉ tay kèm nhạc Giáng sinh. Xoay ngón trỏ dựng cây, xòe tay gọi mưa quà, nắm tay nhận lời chúc!">
+  <meta name="twitter:image" content="/assets/og-image.png">
+
   <link rel="stylesheet" href="./css/style.css">
   <script type="importmap">
   {
@@ -21,8 +45,8 @@
   <!-- Entry overlay (always shown on fresh load to unlock audio & camera in one tap) -->
   <div id="onboarding">
     <div class="onboarding-card">
-      <div class="onboarding-eyebrow">Merry Christmas 2026</div>
-      <h1>Cây Thông Noel 3D ASCII</h1>
+      <div class="onboarding-eyebrow">From Brian Nguyen</div>
+      <h1>Merry Christmas!!!</h1>
 
       <ul class="gesture-list">
         <li>
@@ -34,28 +58,21 @@
             </svg>
             <span class="gesture-emoji">☝️</span>
           </span>
-          <strong>Giơ ngón trỏ lên &amp; xoay vòng tròn trước camera</strong>
-          <span class="gesture-desc">Chỉ cần vài vòng nhỏ để dựng cây bùng sáng từng tầng; cây xong xoay tiếp để thêm lấp lánh vàng.</span>
+          <strong>Giơ ngón trỏ lên &amp; xoay tròn trước camera</strong>
         </li>
         <li>
           <span class="gesture-icon" aria-hidden="true">
             <span class="gesture-emoji">🖐️</span>
           </span>
           <strong>Xòe rộng bàn tay</strong>
-          <span class="gesture-desc">Gọi mưa hộp quà ASCII đầy màu sắc rơi khắp màn hình.</span>
         </li>
         <li>
           <span class="gesture-icon" aria-hidden="true">
             <span class="gesture-emoji">✊</span>
           </span>
-          <strong>Nắm tay (quả đấm)</strong>
-          <span class="gesture-desc">Ngưng đọng tuyết rơi, dừng xoay cây và hiện lời chúc lớn "GIANG SINH VUI VE NHE" trên đỉnh cây.</span>
+          <strong>Nắm tay</strong>
         </li>
       </ul>
-
-      <p class="onboarding-note">
-        Nhấn <strong>Bắt đầu</strong> để bật nhạc Giáng sinh &amp; camera. Không camera: kéo xoay vòng để xây cây, giữ <kbd>Space</kbd> mưa quà, giữ <kbd>F</kbd> đóng băng lời chúc.
-      </p>
 
       <button class="gold-btn onboarding-start" id="start-btn" type="button" autofocus>Bắt đầu</button>
     </div>
@@ -63,7 +80,7 @@
 
   <!-- Minimal top-right controls (NO replay/restart button) -->
   <div id="top-controls" hidden>
-    <button class="pill-btn" id="audio-switch-btn" type="button" hidden aria-label="Chuyển nguồn nhạc" title="Chuyển giữa Last Christmas MP3 và nhạc hộp nhạc">♪ MP3</button>
+    <button class="pill-btn" id="audio-switch-btn" type="button" hidden aria-label="Chuyển nguồn nhạc" title="Chuyển giữa nhạc hộp nhạc và Last Christmas MP3">♪ Hộp nhạc</button>
     <button class="icon-btn" id="mute-btn" type="button" aria-label="Tắt nhạc" title="Tắt / bật nhạc">🔊</button>
     <button class="icon-btn" id="help-btn" type="button" aria-label="Hướng dẫn cử chỉ" title="Hướng dẫn cử chỉ">?</button>
   </div>
@@ -81,28 +98,21 @@
           </svg>
           <span class="gesture-emoji">☝️</span>
         </span>
-        <strong>Xoay ngón trỏ (mặt phẳng X-Y trước camera)</strong>
-        <span class="gesture-desc">Dựng cây thông nhanh từng tầng (CW hoặc CCW). Sau 100%, xoay tiếp để thêm lấp lánh vàng.</span>
+        <strong>Xoay ngón trỏ</strong>
       </li>
       <li>
         <span class="gesture-icon" aria-hidden="true">
           <span class="gesture-emoji">🖐️</span>
         </span>
-        <strong>Xòe rộng cả 5 ngón tay</strong>
-        <span class="gesture-desc">Gọi mưa hộp quà ASCII đầy màu sắc rơi khắp màn hình.</span>
+        <strong>Xòe rộng bàn tay</strong>
       </li>
       <li>
         <span class="gesture-icon" aria-hidden="true">
           <span class="gesture-emoji">✊</span>
         </span>
-        <strong>Nắm tay (quả đấm)</strong>
-        <span class="gesture-desc">Đóng băng tuyết rơi, dừng xoay cây và hiện dòng chữ lớn "GIANG SINH VUI VE NHE" phía trên đỉnh cây.</span>
+        <strong>Nắm tay</strong>
       </li>
     </ul>
-    <p class="onboarding-note">
-      Không camera: kéo xoay vòng xây cây · giữ <kbd>Space</kbd> mưa quà · giữ <kbd>F</kbd> đóng băng.<br>
-      Phím tiện ích: <kbd>D</kbd> xem chỉ số · <kbd>H</kbd> ẩn/hiện giao diện · Tải lại trang để bắt đầu lại.
-    </p>
     <form method="dialog" class="dialog-actions">
       <button class="gold-btn" id="help-close" value="close" type="submit">Đóng</button>
     </form>

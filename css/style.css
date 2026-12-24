@@ -108,20 +108,20 @@ html, body {
 }
 
 .gesture-list li {
-  display: grid;
-  grid-template-columns: 52px 1fr;
-  grid-template-rows: auto auto;
+  display: flex;
   align-items: center;
-  gap: 3px 14px;
-  text-align: left;
-  padding: 10px 12px;
-  border-radius: 8px;
+  justify-content: center;
+  gap: 12px;
+  min-height: 62px;
+  text-align: center;
+  padding: 10px 16px;
+  border-radius: 10px;
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(212, 175, 55, 0.14);
 }
 
 .gesture-icon {
-  grid-row: 1 / 3;
+  flex-shrink: 0;
   position: relative;
   width: 48px;
   height: 48px;
@@ -150,9 +150,9 @@ html, body {
 
 .gesture-list strong {
   color: var(--gold-light);
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 600;
-  line-height: 1.3;
+  line-height: 1.35;
 }
 
 .gesture-desc {
@@ -507,9 +507,9 @@ html, body {
   }
 
   .gesture-list li {
-    grid-template-columns: 40px 1fr;
-    padding: 5px 9px;
-    gap: 1px 10px;
+    min-height: 46px;
+    padding: 6px 12px;
+    gap: 10px;
   }
 
   .gesture-icon,

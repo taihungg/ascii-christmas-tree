@@ -17,7 +17,7 @@ test('LAST_CHRISTMAS_SCORE has valid frequencies and seamless loop-wrap scheduli
   assert.ok(Math.abs(wrapped[0].beatOffset - 0.5) < 1e-6);
 });
 
-test('unlockAudio starts synchronously in mp3 mode when pre-probe found bgm.mp3, else synth mode', async () => {
+test('unlockAudio starts synchronously in synth mode by default even when MP3 exists, and switches to mp3', async () => {
   let playedSync = false;
   class FakeAudio {
     constructor(src) {
@@ -32,16 +32,6 @@ test('unlockAudio starts synchronously in mp3 mode when pre-probe found bgm.mp3,
     }
     pause() {}
   }
-  const mp3Ctrl = createAudioController({
-    mp3Url: './audio/bgm.mp3',
-    fetchFn: async () => ({ ok: true }),
-    AudioCtor: FakeAudio,
-  });
-  assert.equal(await mp3Ctrl.probeMp3(), true);
-  const r1 = mp3Ctrl.unlockAudio();
-  assert.equal(r1.mode, 'mp3');
-  assert.equal(playedSync, true);
-
   let resumedSync = false;
   class FakeAudioCtx {
     constructor() {
@@ -79,6 +69,21 @@ test('unlockAudio starts synchronously in mp3 mode when pre-probe found bgm.mp3,
       };
     }
   }
+  const mp3Ctrl = createAudioController({
+    mp3Url: './audio/bgm.mp3',
+    fetchFn: async () => ({ ok: true }),
+    AudioCtor: FakeAudio,
+    AudioContextCtor: FakeAudioCtx,
+  });
+  assert.equal(await mp3Ctrl.probeMp3(), true);
+  const r1 = mp3Ctrl.unlockAudio();
+  assert.equal(r1.mode, 'synth');
+  assert.equal(resumedSync, true);
+  assert.equal(playedSync, false);
+  assert.equal(mp3Ctrl.switchMode(), 'mp3');
+  assert.equal(playedSync, true);
+
+  resumedSync = false;
   const synthCtrl = createAudioController({
     mp3Url: './audio/bgm.mp3',
     fetchFn: async () => ({ ok: false }),
@@ -228,15 +233,15 @@ test('audio controller probes primary then fallback MP3 and switches cleanly bet
   assert.equal(await ctrl.probeMp3(), true);
   assert.deepEqual(checkedUrls, ['./audio/Last-Christmas.mp3', './audio/bgm.mp3']);
   assert.equal(ctrl.hasMp3Track(), true);
-  assert.equal(ctrl.unlockAudio().mode, 'mp3');
-  assert.equal(mp3Played, 1);
+  assert.equal(ctrl.unlockAudio().mode, 'synth');
+  assert.equal(mp3Played, 0);
 
   ctrl.toggleMute();
   assert.equal(ctrl.isMuted(), true);
+  assert.equal(ctrl.switchMode(), 'mp3');
+  assert.equal(mp3Played, 1);
+  assert.equal(ctrl.isMuted(), true);
   assert.equal(ctrl.switchMode(), 'synth');
   assert.equal(mp3Paused, 1);
-  assert.equal(ctrl.isMuted(), true);
-  assert.equal(ctrl.switchMode(), 'mp3');
-  assert.equal(mp3Played, 2);
   assert.equal(ctrl.isMuted(), true);
 });
